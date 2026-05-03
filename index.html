@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Calculadora Lucro Real</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #f4f6f8;
+  padding: 20px;
+}
+
+.container {
+  max-width: 700px;
+  margin: auto;
+  background: #fff;
+  padding: 25px;
+  border-radius: 12px;
+  box-shadow: 0 0 15px rgba(0,0,0,0.1);
+}
+
+h2 {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.field {
+  margin-bottom: 15px;
+}
+
+label {
+  font-weight: bold;
+  display: block;
+  margin-bottom: 5px;
+}
+
+input {
+  width: 100%;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font-size: 16px;
+}
+
+.section {
+  margin-top: 25px;
+  padding: 15px;
+  border-radius: 8px;
+}
+
+.base {
+  background: #eef;
+}
+
+.imposto {
+  background: #efe;
+}
+
+.result strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>Calculadora Lucro Real</h2>
+
+  <div class="field">
+    <label>Lucro Contábil</label>
+    <input type="text" id="lucro" oninput="formatarMoeda(this); calcular();">
+  </div>
+
+  <div class="field">
+    <label>Adições</label>
+    <input type="text" id="adicoes" oninput="formatarMoeda(this); calcular();">
+  </div>
+
+  <div class="field">
+    <label>Exclusões</label>
+    <input type="text" id="exclusoes" oninput="formatarMoeda(this); calcular();">
+  </div>
+
+  <div class="field">
+    <label>Compensação Prejuízo Fiscal (IRPJ)</label>
+    <input type="text" id="prejuizo" oninput="formatarMoeda(this); calcular();">
+  </div>
+
+  <div class="field">
+    <label>Base Negativa CSLL</label>
+    <input type="text" id="csllBase" oninput="formatarMoeda(this); calcular();">
+  </div>
+
+  <div class="section base result">
+    <strong>Base IRPJ: <span id="baseIRPJ">R$ 0,00</span></strong>
+    <strong>Base CSLL: <span id="baseCSLL">R$ 0,00</span></strong>
+  </div>
+
+  <div class="section imposto result">
+    <strong>IRPJ (15%): <span id="irpjBase">R$ 0,00</span></strong>
+
+    <strong id="linhaAdicional" style="display:none;">
+      Adicional IRPJ (10%): <span id="irpjAdicional">R$ 0,00</span>
+    </strong>
+
+    <strong><b>Total IRPJ: <span id="irpjTotal">R$ 0,00</span></b></strong>
+
+    <br>
+
+    <strong>CSLL (9%): <span id="csllTotal">R$ 0,00</span></strong>
+  </div>
+
+</div>
+
+<script>
+
+function parseValor(valor) {
+  if (!valor) return 0;
+  return Number(valor.replace(/\D/g, "")) / 100;
+}
+
+function formatarMoeda(input) {
+  let valor = input.value.replace(/\D/g, "");
+
+  valor = (Number(valor) / 100).toFixed(2) + "";
+  valor = valor.replace(".", ",");
+  valor = valor.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+  input.value = "R$ " + valor;
+}
+
+function formatarSaida(valor) {
+  return valor.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+  });
+}
+
+function calcular() {
+  const lucro = parseValor(document.getElementById("lucro").value);
+  const adicoes = parseValor(document.getElementById("adicoes").value);
+  const exclusoes = parseValor(document.getElementById("exclusoes").value);
+  const prejuizo = parseValor(document.getElementById("prejuizo").value);
+  const csllBaseNegativa = parseValor(document.getElementById("csllBase").value);
+
+  // Bases protegidas
+  const baseIRPJ = Math.max(0, lucro + adicoes - exclusoes - prejuizo);
+  const baseCSLL = Math.max(0, lucro + adicoes - exclusoes - csllBaseNegativa);
+
+  // IRPJ
+  let irpjBase = 0;
+  let irpjAdicional = 0;
+  let irpjTotal = 0;
+
+  if (baseIRPJ > 0) {
+    irpjBase = baseIRPJ * 0.15;
+
+    const limiteIR = 60000;
+
+    // REGRA FINAL: baseado no valor do IR
+    if (irpjBase > limiteIR) {
+      const excedenteIR = irpjBase - limiteIR;
+      irpjAdicional = excedenteIR * 0.10;
+    }
+
+    irpjTotal = irpjBase + irpjAdicional;
+  }
+
+  // CSLL
+  const csllTotal = baseCSLL > 0 ? baseCSLL * 0.09 : 0;
+
+  // Exibir bases
+  document.getElementById("baseIRPJ").innerText = formatarSaida(baseIRPJ);
+  document.getElementById("baseCSLL").innerText = formatarSaida(baseCSLL);
+
+  // Exibir IRPJ
+  document.getElementById("irpjBase").innerText = formatarSaida(irpjBase);
+  document.getElementById("irpjAdicional").innerText = formatarSaida(irpjAdicional);
+  document.getElementById("irpjTotal").innerText = formatarSaida(irpjTotal);
+
+  // Mostrar ou esconder adicional
+  const linhaAdicional = document.getElementById("linhaAdicional");
+
+  if (irpjAdicional > 0) {
+    linhaAdicional.style.display = "block";
+  } else {
+    linhaAdicional.style.display = "none";
+  }
+
+  // CSLL
+  document.getElementById("csllTotal").innerText = formatarSaida(csllTotal);
+}
+
+</script>
+
+</body>
+</html>
